@@ -23,8 +23,11 @@ def validate_report(path, minimum):
         raise ValueError(f'{len(bad)} tests failed, errored, or were skipped')
     # Check actual executed names, not just suite totals or unrelated vanilla tests.
     expected = re.findall(r'@GameTest\s+public void (\w+)\(', TEST_SOURCE.read_text())
-    actual = ' '.join(case.get('name', '').lower() for case in cases)
-    missing = [name for name in expected if name.lower() not in actual]
+    # Fabric converts camelCase methods to snake_case registry IDs in reports.
+    def canonical(value):
+        return re.sub(r'[^a-z0-9]', '', value.lower())
+    actual = [canonical(case.get('name', '')) for case in cases]
+    missing = [name for name in expected if not any(value.endswith(canonical(name)) for value in actual)]
     if missing:
         raise ValueError(f'Missing regression tests: {missing}')
     return len(cases)

@@ -28,6 +28,9 @@ class ReportChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             good = self.write_report(directory, names)
             self.assertEqual(validate_report(good, 13), 13)
+            registry_names = ['stairdoors-regression:stair_door_game_tests_' +
+                              re.sub(r'([a-z])([A-Z])', r'\1_\2', name).lower() for name in names]
+            self.assertEqual(validate_report(self.write_report(directory, registry_names), 13), 13)
             for bad_names, status in [([], None), (['unrelated'] * 13, None),
                                       (names, 'failure'), (names, 'error'), (names, 'skipped')]:
                 with self.subTest(status=status, names=bad_names[:1]):
