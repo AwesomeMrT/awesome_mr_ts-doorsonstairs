@@ -1,0 +1,21 @@
+{
+  "resolved_at": "2026-12-09T06:47:24.684327+00:00",
+  "minecraft": "26.4",
+  "java": "25",
+  "loader": "0.20.1",
+  "subject": {
+    "version_id": "O3GwCrqz",
+    "version": "1.0.8",
+    "sha512": "65e95af880c8597427e61f7f5df56fe529b33c6d68e9f99e527fe603d76d99de7d218c1eb50b9a72c03d54d06e512269f82eb54eaa1d487aed4e16be04317563"
+  },
+  "fabric_api": {
+    "version_id": "6dNjdXKe",
+    "version": "0.169.2+26.4",
+    "sha512": "50d2cff72a6ddeae4c29bf627a5725b9215325f375af92d5f8ce6e2fe1a19be5f4b446e40fefb0271f48e16faab28b10cb1504e9c8d4dbf46273512089a27035"
+  },
+  "modrinth_declares_target": false,
+  "runtime_test_tag": null,
+  "client_runner": "fabric-client-gametest",
+  "mc_runtime_test_status": "not_available_for_target",
+  "decision": "untested; do not add compatibility until runtime checks pass"
+}

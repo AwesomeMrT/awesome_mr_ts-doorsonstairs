@@ -1,0 +1,10 @@
+{
+  "1.0.8": {
+    "path": "fixtures/stairdoors-1.0.8.jar",
+    "sha256": "9e9e494a9a03156be992822cdf2429c2b614ca0a970c5edf63827706ae6b0714"
+  },
+  "1.0.7": {
+    "path": "fixtures/stairdoors-1.0.7.jar",
+    "sha256": "578bcbf760ecfd837ab746a7290307693c73da6422e6308b3e5a7e93dc6a2c34"
+  }
+}

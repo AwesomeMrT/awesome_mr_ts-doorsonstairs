@@ -1,0 +1,136 @@
+name: Published mod against latest stable
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'compatibility/**'
+      - '.github/workflows/published-latest.yml'
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: compatibility
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      minecraft: ${{ steps.target.outputs.minecraft }}
+      java: ${{ steps.target.outputs.java }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve latest stable Minecraft and published Modrinth artifacts
+        run: python3 ci/published.py resolve
+      - id: target
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          lock = json.loads(Path('build/published/lock.json').read_text())
+          print('minecraft=' + lock['minecraft'])
+          print('java=' + lock['java'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: published-release-lock
+          path: compatibility/build/published/lock.json
+
+  server:
+    name: Latest server (${{ matrix.mode }})
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [published-as-is, exploratory]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: published-release-lock
+          path: compatibility/build/published
+      - name: Fetch exact published JARs and configure test mode
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          flags=()
+          if [ "$MODE" = exploratory ]; then flags+=(--explore); fi
+          python3 ci/published.py prepare "${flags[@]}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.resolve.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Run gameplay regressions against published code
+        env:
+          TARGET: ${{ needs.resolve.outputs.minecraft }}
+        run: |
+          mkdir -p build/reports/gametest
+          gradle --no-daemon --stacktrace -Ptarget="$TARGET" -PtargetsFile=build/published/targets.json -PsubjectJar=build/published/stairdoors.jar -PapiJar=build/published/fabric-api.jar runGameTest
+          python3 ci/check.py --report build/reports/gametest/results.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latest-server-${{ matrix.mode }}
+          path: |
+            compatibility/build/published/*.json
+            compatibility/build/reports/
+            compatibility/build/run/gameTest/logs/
+            compatibility/build/run/gameTest/crash-reports/
+
+  client:
+    name: Latest client (${{ matrix.mode }})
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [published-as-is, exploratory]
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: published-release-lock
+          path: compatibility/build/published
+      - name: Fetch exact published JARs and configure test mode
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          flags=()
+          if [ "$MODE" = exploratory ]; then flags+=(--explore); fi
+          python3 ci/published.py prepare "${flags[@]}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ needs.resolve.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Install virtual display and software rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri mesa-vulkan-drivers
+      - name: Run official Fabric client world smoke test
+        env:
+          TARGET: ${{ needs.resolve.outputs.minecraft }}
+        run: xvfb-run -a gradle --no-daemon --stacktrace -Ptarget="$TARGET" -PtargetsFile=build/published/targets.json -PsubjectJar=build/published/stairdoors.jar -PapiJar=build/published/fabric-api.jar runClientGameTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latest-client-${{ matrix.mode }}
+          path: |
+            compatibility/build/published/*.json
+            compatibility/build/run/clientGameTest/logs/
+            compatibility/build/run/clientGameTest/crash-reports/
+            compatibility/build/run/clientGameTest/screenshots/
