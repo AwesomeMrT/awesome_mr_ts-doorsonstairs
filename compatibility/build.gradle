@@ -27,7 +27,11 @@ dependencies {
         implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
     }
     runtimeOnly files(fixture)
+    // Test APIs are separate modules and are not nested in the published API JAR.
+    implementation fabricApi.module('fabric-gametest-api-v1', target.fabric_api)
+    implementation fabricApi.module('fabric-client-gametest-api-v1', target.fabric_api)
     stagedApi "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
+    stagedApi fabricApi.module('fabric-gametest-api-v1', target.fabric_api)
 }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }

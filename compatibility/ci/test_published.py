@@ -25,7 +25,8 @@ class PublishedChecks(unittest.TestCase):
                     prepare(lock, Path('build/published'), True)
                     self.assertEqual(Path('build/published/stairdoors.jar').read_bytes(), payload)
                     override = json.loads(Path('run/config/fabric_loader_dependencies.json').read_text())
-                    self.assertEqual(override['overrides'], {'stairdoors': {'+depends': {'minecraft': '26.4'}}})
+                    self.assertEqual(override['overrides'], {'stairdoors': {
+                        '-depends': {'minecraft': '*'}, '+depends': {'minecraft': '26.4'}}})
                     with self.assertRaisesRegex(ValueError, 'fresh run directory'):
                         prepare(lock, Path('build/published'), False)
             finally:

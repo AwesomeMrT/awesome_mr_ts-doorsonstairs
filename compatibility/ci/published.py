@@ -97,6 +97,7 @@ def prepare(lock, output, explore):
     # Test-only override; preserve the JAR and every other dependency requirement.
     if explore:
         override = {'version': 1, 'overrides': {'stairdoors': {
+            '-depends': {'minecraft': '*'},
             '+depends': {'minecraft': lock['minecraft']}}}}
         for run in (Path('build/run/gameTest'), Path('build/run/clientGameTest'), Path('run')):
             config = run / 'config'
