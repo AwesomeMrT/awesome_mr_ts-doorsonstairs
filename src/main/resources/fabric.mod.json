@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "stairdoors",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "name": "Awesome_Mr_T's doors on stairs",
   "description": "Allows doors to be placed on straight stairs, facing opposite the stair direction, with normal double-door behavior.",
   "authors": [
@@ -21,7 +21,9 @@
       "26.1",
       "26.1.1",
       "26.1.2",
-      ">=26.2"
+      "26.2",
+      "26.3",
+      "26.4"
     ],
     "java": ">=25"
   },
