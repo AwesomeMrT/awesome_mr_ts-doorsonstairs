@@ -57,7 +57,8 @@ tasks.register('compileSubject', JavaCompile) {
 tasks.register('buildSubjectJar', Jar) {
     archiveFileName = 'stairdoors-candidate.jar'
     destinationDirectory = layout.buildDirectory.dir('subject')
-    from tasks.named('compileSubject')
+    dependsOn tasks.named('compileSubject')
+    from tasks.named('compileSubject', JavaCompile).flatMap { it.destinationDirectory }
     from file('../src/main/resources')
 }
 

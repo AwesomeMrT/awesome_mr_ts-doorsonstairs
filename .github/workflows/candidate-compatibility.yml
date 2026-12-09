@@ -58,9 +58,12 @@ jobs:
           python3 ci/published.py prepare --lock build/candidate/locks/26.1.2.json --output build/candidate/compile
           gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=26.1.2 -PtargetsFile=build/candidate/compile/targets.json -PapiJar=build/candidate/compile/fabric-api.jar buildSubjectJar
           python3 - <<'PY'
-          import hashlib
+          import hashlib, json, zipfile
           from pathlib import Path
           jar = Path('build/subject/stairdoors-candidate.jar')
+          with zipfile.ZipFile(jar) as archive:
+              assert json.loads(archive.read('fabric.mod.json'))['id'] == 'stairdoors'
+              assert not any(name.startswith(('net/minecraft/', 'net/fabricmc/', 'dev/compat/')) or name.endswith('.bin') for name in archive.namelist()), 'Candidate contains stubs, test classes, or compiler data'
           Path('build/subject/candidate.sha256').write_text(hashlib.sha256(jar.read_bytes()).hexdigest())
           PY
       - uses: actions/upload-artifact@v4
