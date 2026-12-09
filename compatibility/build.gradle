@@ -5,9 +5,9 @@ plugins {
 }
 
 // Keep Loom's Central repositories on the same mirror as plugin resolution.
-repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach {
-    if (url.host == 'repo.maven.apache.org' || url.host == 'repo1.maven.org') {
-        url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repository ->
+    if (repository.url.host == 'repo.maven.apache.org' || repository.url.host == 'repo1.maven.org') {
+        repository.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
     }
 }
 
