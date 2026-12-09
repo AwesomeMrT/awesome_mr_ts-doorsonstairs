@@ -4,6 +4,13 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.19.7'
 }
 
+// Keep Loom's Central repositories on the same mirror as plugin resolution.
+repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach {
+    if (url.host == 'repo.maven.apache.org' || url.host == 'repo1.maven.org') {
+        url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+    }
+}
+
 def targets = new JsonSlurper().parse(file(providers.gradleProperty('targetsFile').getOrElse('ci/targets.json')))
 def targetName = providers.gradleProperty('target').getOrElse('26.2')
 def target = targets.find { it.minecraft == targetName }

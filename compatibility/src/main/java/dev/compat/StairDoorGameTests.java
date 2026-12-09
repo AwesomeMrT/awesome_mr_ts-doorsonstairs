@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -205,5 +207,8 @@ public final class StairDoorGameTests {
     @GameTest public void oakPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.OAK_DOOR); }
     @GameTest public void ironPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.IRON_DOOR); }
     @GameTest public void bambooPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.BAMBOO_DOOR); }
-    @GameTest public void copperPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.COPPER_DOOR); }
+    @GameTest public void copperPlacementSoundMatchesVanilla(GameTestHelper test) {
+        // The Items constant became a weathering collection; the registry ID is stable.
+        placementSoundMatchesVanilla(test, BuiltInRegistries.ITEM.getValue(Identifier.parse("minecraft:copper_door")));
+    }
 }
