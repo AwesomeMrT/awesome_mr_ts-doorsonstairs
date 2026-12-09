@@ -4,11 +4,20 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from check import TEST_SOURCE, validate_inputs, validate_report
+from check import TEST_SOURCE, validate_inputs, validate_report, validate_log
 import re
 
 
 class ReportChecks(unittest.TestCase):
+    def test_silent_mod_failures_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'latest.log'
+            path.write_text('ERROR Offline authentication unavailable\n')
+            validate_log(path)
+            path.write_text('[Stair Doors] sound failed: java.lang.NoSuchMethodException\n')
+            with self.assertRaisesRegex(ValueError, 'silent runtime failures'):
+                validate_log(path)
+
     def write_report(self, directory, names, status=None):
         suite = ET.Element('testsuite')
         for name in names:

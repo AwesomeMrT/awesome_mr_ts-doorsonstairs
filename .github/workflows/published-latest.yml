@@ -79,7 +79,7 @@ jobs:
         run: |
           mkdir -p build/reports/gametest
           gradle --no-daemon --stacktrace -Ptarget="$TARGET" -PtargetsFile=build/published/targets.json -PsubjectJar=build/published/stairdoors.jar -PapiJar=build/published/fabric-api.jar runGameTest
-          python3 ci/check.py --report build/reports/gametest/results.xml
+          python3 ci/check.py --report build/reports/gametest/results.xml --log build/run/gameTest/logs/latest.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -129,6 +129,8 @@ jobs:
         env:
           TARGET: ${{ needs.resolve.outputs.minecraft }}
         run: xvfb-run -a gradle --no-daemon --stacktrace -Ptarget="$TARGET" -PtargetsFile=build/published/targets.json -PsubjectJar=build/published/stairdoors.jar -PapiJar=build/published/fabric-api.jar runClientGameTest
+      - name: Reject silent runtime failures
+        run: python3 ci/check.py --log build/run/clientGameTest/logs/latest.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

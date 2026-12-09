@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_SOURCE = ROOT / 'src/main/java/dev/compat/StairDoorGameTests.java'
 
 
+def validate_log(path):
+    failures = [line.strip() for line in path.read_text(errors='replace').splitlines()
+                if re.search(r'\[Stair Doors\].*failed:', line)]
+    if failures:
+        raise ValueError(f'Mod reported {len(failures)} silent runtime failures; first: {failures[0]}')
+
+
 def validate_report(path, minimum):
     root = ET.parse(path).getroot()
     cases = list(root.iter('testcase'))
@@ -68,6 +75,7 @@ def validate_inputs():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--log', type=Path)
     parser.add_argument('--minimum', type=int, default=13)
     parser.add_argument('--matrix', action='store_true')
     args = parser.parse_args()
@@ -76,6 +84,11 @@ def main():
         print(json.dumps({'include': json.loads((ROOT / 'ci/targets.json').read_text())}))
     elif args.report:
         print(f'Passed report gate: {validate_report(args.report, args.minimum)} tests')
+        if args.log:
+            validate_log(args.log)
+    elif args.log:
+        validate_log(args.log)
+        print('No silent mod runtime failures found')
     else:
         print(json.dumps(inventory, indent=2))
 

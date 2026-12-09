@@ -1,7 +1,7 @@
 # Headless Fabric compatibility tests
 
-In this repository, run the commands below from the `compatibility/` directory.
-The original production sources and stubs at the repository root are unchanged.
+Run the commands below from the `compatibility/` directory. The repository's
+original production sources and stubs remain unchanged.
 
 This is a separate regression-test mod and GitHub Actions harness for `stairdoors`.
 Minecraft is downloaded and launched only on the CI runners. This workstation needs
@@ -60,6 +60,19 @@ As observed on 2026-12-09: Minecraft 26.4, Fabric API 0.169.2+26.4, and Fabric L
 through 26.2. Runtime compatibility with 26.4 has not yet been established. The live
 resolution is saved in `ci/latest-observation.json`; it is an observation, not a pass
 report. The workflow re-resolves current versions every time it is dispatched.
+
+Actual CI testing subsequently established that the exploratory 26.4 server run
+passes all 13 placement regressions (plus one built-in test), and the exploratory
+Fabric client world-render smoke test passes. However, the server repeatedly logs
+`[Stair Doors] sound failed: java.lang.NoSuchMethodException: net.minecraft.world.level.block.DoorBlock.getSoundType/0`.
+The strict client and server runs are rejected by the original Minecraft version
+declaration. The current recommendation is therefore **update the sound lookup and
+the JAR metadata before advertising full 26.4 compatibility**. This test-only PR
+does not modify production code or publish a release.
+
+`ci/check.py --log` now rejects those silent mod errors even when gameplay assertions
+pass. It ignores unrelated launcher/audio/authentication messages from an offline
+CI environment; it targets the mod's own failure diagnostics with debug enabled.
 
 To resolve public versions without starting Minecraft, use Python 3:
 
@@ -138,12 +151,15 @@ The server job runs Loom's dedicated GameTest runner. JUnit XML must contain all
 13 named regressions with no failures, errors, or skipped tests. An absent or empty
 report fails the job. `build` and `check` also invoke server GameTests through Loom.
 
-The client job packages the regression mod, stages the exact subject JAR and Fabric
-API, and launches a production Fabric client with HeadlessMC and the MC-Runtime-Test
-mod. It uses Xvfb and Mesa software rendering, real assets, a new singleplayer world,
-and a minimum of 13 executed GameTests. MC-Runtime-Test handles completion and the
-failure exit status. A 30-minute job timeout bounds hangs. Logs and crash reports are
-uploaded even after failure.
+The fixed-target client job stages the exact subject JAR and Fabric API, and launches
+a production Fabric client with HeadlessMC and MC-Runtime-Test. It uses Xvfb, Mesa
+software rendering, real assets and a new singleplayer world. This is explicitly a
+startup/world-load smoke check (`McRuntimeGameTest=false`); all gameplay regressions
+are required in the dedicated server jobs. MC-Runtime-Test 5.0.1 found zero registered
+tests in production on 26.2 during validation, even with the Fabric GameTest module
+present, so this harness does not claim production-client GameTest coverage.
+MC-Runtime-Test handles completion and the failure exit status. A 30-minute timeout
+bounds hangs. Logs and crash reports are uploaded even after failure.
 
 The launch is implemented in `ci/run-client.sh` rather than the convenience
 `headlesshq/mc-runtime-test` Action: its current Action inputs do not expose an exact
@@ -152,9 +168,9 @@ loader startup line. HeadlessMC and MC-Runtime-Test mod versions are also fixed 
 the matrix. Change these pins deliberately; missing releases fail CI.
 
 This tests a dedicated server and a client with an integrated server. It does not
-connect a separate client to the dedicated server. The gameplay regressions execute
-on the server side in both environments; client startup, world loading, and runtime
-linkage are exercised by the client job. Client prediction, audible placement sounds,
+connect a separate client to the dedicated server. Gameplay assertions run in the
+dedicated server; client startup, world loading, and runtime linkage are exercised
+by the client jobs. Client prediction, audible placement sounds,
 rendered appearance, and multiplayer synchronization still need dedicated client or
 network scenarios before claiming coverage for those behaviors.
 
@@ -199,7 +215,7 @@ gradle --no-daemon -Ptarget=26.1.2 -Pfixture=1.0.7 runGameTest
 python3 ci/check.py --report build/reports/gametest/results.xml
 ```
 
-Client packaging is `gradle -Ptarget=26.2 stageClient`. The workflow then obtains
+Client staging is `gradle -Ptarget=26.2 stageClient`. The workflow then obtains
 the pinned HeadlessMC and MC-Runtime-Test artifacts and runs `bash ci/run-client.sh`
 with `MC_VERSION`, `LOADER_VERSION`, and `JAVA_HOME` set. Use a fresh checkout per
 target so no mod JARs or worlds from an earlier target can leak into the next run.
@@ -225,8 +241,8 @@ target so no mod JARs or worlds from an earlier target can leak into the next ru
 6. Expand client/network coverage when a change touches sound, rendering or packet
    synchronization. Only then update the mod's supported-version declaration.
 
-When adding a GameTest, increase the expected count in `ci/check.py`,
-`ci/test_checks.py`, and `ci/run-client.sh`. All named tests must appear in server
+When adding a GameTest, increase the expected count in `ci/check.py` and
+`ci/test_checks.py`. All named tests must appear in server
 XML; unrelated vanilla tests cannot satisfy that requirement.
 
 For a future source repository with a build job, stage that job's release artifact
@@ -236,10 +252,14 @@ original build configuration.
 
 ## Verification status
 
-Offline fixture integrity/inventory and report-gate tests pass on this workstation.
-The failure checks include missing/empty reports, unrelated tests, test failures,
-errors and skips. Java compilation, actual Minecraft runs, and remote workflow
-execution are pending the first CI run. No local game or Java installation was made.
+Offline fixture integrity/inventory, download verification, override preservation,
+report-gate and silent-error checks pass on this workstation. The failure checks
+include missing/empty reports, unrelated tests, failures, errors and skips. Actual
+CI server gameplay checks passed on 26.1.2 and 26.2. The 26.4 exploratory run passed
+gameplay and the client world smoke check, but exposed the sound regression described
+above. Strict 26.4 runs rejected the published metadata as expected. No local game
+or Java installation was made. The production-client smoke configuration is being
+validated separately after diagnosing MC-Runtime-Test's test discovery limitation.
 
 ## Official and upstream references
 

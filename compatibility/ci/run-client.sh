@@ -16,6 +16,7 @@ hmc.files.mc=$PWD/build/minecraft-client
 hmc.jline.enabled=false
 hmc.launcher.crash-report-watcher=true
 hmc.updater.enabled=false
+hmc.github.token=${GITHUB_TOKEN:-}
 EOF
 cat > run/options.txt <<EOF
 onboardAccessibility:false
@@ -25,7 +26,7 @@ EOF
 "$JAVA_HOME/bin/java" -jar headlessmc.jar version install fabric "$MC_VERSION" "$LOADER_VERSION"
 xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' \
   "$JAVA_HOME/bin/java" -Dhmc.xvfb.check=true -jar headlessmc.jar launch --offline \
-  --jvm '-Xmx2G -Djava.awt.headless=true -Dfabric-api.gametest -DMcRuntimeGameTestMinExpectedGameTests=13 -Dstairdoors.debug=true' \
+  --jvm '-Xmx2G -Djava.awt.headless=true -DMcRuntimeGameTest=false -Dstairdoors.debug=true' \
   fabric "$MC_VERSION" "$LOADER_VERSION"
 # Guard against a launcher silently selecting a different loader build.
 python3 - <<'PY'

@@ -31,7 +31,6 @@ dependencies {
     implementation fabricApi.module('fabric-gametest-api-v1', target.fabric_api)
     implementation fabricApi.module('fabric-client-gametest-api-v1', target.fabric_api)
     stagedApi "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
-    stagedApi fabricApi.module('fabric-gametest-api-v1', target.fabric_api)
 }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
@@ -54,6 +53,9 @@ loom {
             systemProperties.put('fabric-api.gametest.report-file', layout.buildDirectory.file('reports/gametest/results.xml').get().asFile.toString())
             systemProperties.put('stairdoors.debug', 'true')
         }
+        clientGameTest {
+            systemProperties.put('stairdoors.debug', 'true')
+        }
     }
 }
 
@@ -63,9 +65,7 @@ tasks.named('processResources') {
 }
 
 tasks.register('stageClient', Copy) {
-    dependsOn tasks.named('jar')
     into layout.projectDirectory.dir('run/mods')
-    from tasks.named('jar')
     from fixture
     if (providers.gradleProperty('apiJar').isPresent()) {
         from file(providers.gradleProperty('apiJar').get())
