@@ -55,21 +55,13 @@ def resolve():
     api = latest_release(read_json(f'https://api.modrinth.com/v2/project/{API}/version?{query}'))
     loaders = read_json(f'https://meta.fabricmc.net/v2/versions/loader/{game}')
     loader = next(v['loader']['version'] for v in loaders if v['loader']['stable'])
-    # Do not assume that a test mod for a different Minecraft version will work.
-    releases = read_json('https://api.github.com/repos/headlesshq/mc-runtime-test-mod/releases?per_page=100')
-    runtime = sorted([r for r in releases if not r['draft'] and not r['prerelease']
-                      and r['tag_name'].startswith(game + '-')
-                      and not r['tag_name'].endswith('-latest')],
-                     key=lambda r: r['published_at'], reverse=True)
-    runtime_tag = runtime[0]['tag_name'] if runtime else None
     return {
         'resolved_at': datetime.now(timezone.utc).isoformat(),
         'minecraft': game, 'java': str(java), 'loader': loader,
         'subject': file_lock(subject), 'fabric_api': file_lock(api),
         'modrinth_declares_target': game in subject['game_versions'],
-        'runtime_test_tag': runtime_tag,
         'client_runner': 'fabric-client-gametest',
-        'mc_runtime_test_status': 'available' if runtime_tag else 'not_available_for_target',
+        'mc_runtime_test_status': 'not_required_by_latest_workflow',
         'decision': 'untested; do not add compatibility until runtime checks pass'
     }
 
