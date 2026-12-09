@@ -18,6 +18,7 @@ defaults:
 
 jobs:
   inputs:
+    if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     runs-on: ubuntu-24.04
     outputs:
       matrix: ${{ steps.matrix.outputs.value }}
