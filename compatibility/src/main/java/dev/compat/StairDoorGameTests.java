@@ -10,6 +10,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -161,4 +164,46 @@ public final class StairDoorGameTests {
         require(state(test, STAIR.above(2)).getValue(DoorBlock.POWERED), "Upper power state lost");
         test.succeed();
     }
+
+    private static void placementSoundMatchesVanilla(GameTestHelper test, Item item) {
+        BlockPos solid = new BlockPos(1, 1, 1);
+        test.setBlock(solid, Blocks.STONE);
+        Player player = player(test, false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 4));
+        BlockPos absoluteSolid = test.absolutePos(solid);
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absoluteSolid), Direction.UP, absoluteSolid, false);
+        var vanilla = SoundCapture.during(() -> player.getMainHandItem()
+                .useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)));
+        require(state(test, solid.above()).is(((BlockItem) item).getBlock()), "Vanilla control door did not place");
+        require(vanilla.size() == 1, "Vanilla control must emit exactly one sound: " + vanilla);
+
+        stairs(test, STAIR, Direction.NORTH, Half.BOTTOM);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item, 4));
+        var stair = SoundCapture.during(() -> require(click(test, player, STAIR) != InteractionResult.PASS,
+                "Stair door placement passed through"));
+        require(state(test, STAIR.above()).is(((BlockItem) item).getBlock()), "Stair door did not place");
+        require(stair.size() == 1, "Stair placement must emit exactly one sound: " + stair);
+        var expected = vanilla.getFirst();
+        var actual = stair.getFirst();
+        require(actual.sound().value().equals(expected.sound().value()), "Placement sound differs from vanilla");
+        require(actual.category() == expected.category(), "Sound category differs from vanilla");
+        require(Float.compare(actual.volume(), expected.volume()) == 0, "Sound volume differs from vanilla");
+        require(Float.compare(actual.pitch(), expected.pitch()) == 0, "Sound pitch differs from vanilla");
+        require(expected.except() == player && actual.except() == player,
+                "Server must exclude the placing player, matching vanilla client prediction");
+        BlockPos vanillaDoor = test.absolutePos(solid.above());
+        BlockPos stairDoor = test.absolutePos(STAIR.above());
+        require(Math.abs((actual.x() - stairDoor.getX()) - (expected.x() - vanillaDoor.getX())) < 0.00001,
+                "Sound X offset differs from vanilla");
+        require(Math.abs((actual.y() - stairDoor.getY()) - (expected.y() - vanillaDoor.getY())) < 0.00001,
+                "Sound Y offset differs from vanilla");
+        require(Math.abs((actual.z() - stairDoor.getZ()) - (expected.z() - vanillaDoor.getZ())) < 0.00001,
+                "Sound Z offset differs from vanilla");
+        test.succeed();
+    }
+
+    @GameTest public void oakPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.OAK_DOOR); }
+    @GameTest public void ironPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.IRON_DOOR); }
+    @GameTest public void bambooPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.BAMBOO_DOOR); }
+    @GameTest public void copperPlacementSoundMatchesVanilla(GameTestHelper test) { placementSoundMatchesVanilla(test, Items.COPPER_DOOR); }
 }

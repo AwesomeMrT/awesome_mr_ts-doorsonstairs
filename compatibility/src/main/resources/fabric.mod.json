@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "name": "Stair Door Regression Tests",
   "environment": "*",
+  "mixins": ["stairdoors-regression.mixins.json"],
   "entrypoints": {
     "fabric-gametest": ["dev.compat.StairDoorGameTests"],
     "fabric-client-gametest": ["dev.compat.ClientWorldSmokeTest"]

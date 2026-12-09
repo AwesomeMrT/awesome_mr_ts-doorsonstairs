@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'src/main/resources/**'
+      - 'src/main/**'
       - 'compatibility/**'
       - '.github/workflows/candidate-compatibility.yml'
 
@@ -30,7 +30,7 @@ jobs:
       - name: Validate harness
         run: python3 -m unittest discover -s ci -p 'test_*.py' -v
       - id: matrix
-        name: Resolve released Minecraft targets after 26.2 with a 26.2 control
+        name: Resolve releases after 26.2 with supported-version controls
         run: |
           python3 ci/published.py matrix > /tmp/candidate-matrix.json
           echo "value=$(cat /tmp/candidate-matrix.json)" >> "$GITHUB_OUTPUT"
@@ -46,6 +46,29 @@ jobs:
         with:
           name: candidate-release-locks
           path: compatibility/build/candidate/locks/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Compile the mod once against the oldest supported test target
+        run: |
+          python3 ci/published.py prepare --lock build/candidate/locks/26.1.2.json --output build/candidate/compile
+          gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=26.1.2 -PtargetsFile=build/candidate/compile/targets.json -PapiJar=build/candidate/compile/fabric-api.jar buildSubjectJar
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          jar = Path('build/subject/stairdoors-candidate.jar')
+          Path('build/subject/candidate.sha256').write_text(hashlib.sha256(jar.read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-candidate
+          path: |
+            compatibility/build/subject/stairdoors-candidate.jar
+            compatibility/build/subject/candidate.sha256
 
   test:
     name: Candidate ${{ matrix.minecraft }} ${{ matrix.side }}
@@ -65,15 +88,21 @@ jobs:
         with:
           name: candidate-release-locks
           path: compatibility/build/candidate/locks
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-candidate
+          path: compatibility/build/candidate/source
       - id: prepare
-        name: Build metadata-only candidate from the verified published JAR
+        name: Prepare dependencies and verify the compiled candidate
         run: |
-          python3 ci/published.py prepare --lock "build/candidate/locks/$TARGET.json" --output build/candidate/prepared --candidate-metadata ../src/main/resources/fabric.mod.json
+          python3 ci/published.py prepare --lock "build/candidate/locks/$TARGET.json" --output build/candidate/prepared
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os
+          import hashlib, json, os
           from pathlib import Path
           lock = json.loads(Path('build/candidate/locks/' + os.environ['TARGET'] + '.json').read_text())
           print('java=' + lock['java'])
+          jar = Path('build/candidate/source/stairdoors-candidate.jar')
+          assert hashlib.sha256(jar.read_bytes()).hexdigest() == Path('build/candidate/source/candidate.sha256').read_text()
           PY
       - uses: actions/setup-java@v4
         with:
@@ -89,7 +118,7 @@ jobs:
           sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri mesa-vulkan-drivers
       - name: Run candidate without dependency overrides
         run: |
-          args=(--no-daemon --stacktrace "-Ptarget=$TARGET" -PtargetsFile=build/candidate/prepared/targets.json -PsubjectJar=build/candidate/prepared/stairdoors-candidate.jar -PapiJar=build/candidate/prepared/fabric-api.jar)
+          args=(--no-daemon --stacktrace "-Ptarget=$TARGET" -PtargetsFile=build/candidate/prepared/targets.json -PsubjectJar=build/candidate/source/stairdoors-candidate.jar -PapiJar=build/candidate/prepared/fabric-api.jar)
           if [ "$SIDE" = server ]; then
             mkdir -p build/reports/gametest
             gradle "${args[@]}" runGameTest

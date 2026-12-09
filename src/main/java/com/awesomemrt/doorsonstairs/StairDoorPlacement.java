@@ -40,7 +40,7 @@ public final class StairDoorPlacement {
             // On the client, claim the interaction and play the local placement sound.
             // The server callback performs the actual block placement and broadcasts to other players.
             if (isClientSide(level)) {
-                playPlaceSound(level, null, doorBlock, null, doorPos, true);
+                playPlaceSound(level, player, item, doorBlock, null, doorPos);
                 return success(level);
             }
 
@@ -67,7 +67,7 @@ public final class StairDoorPlacement {
 
             shrinkIfNotCreative(player, stack);
             fireGameEvent(level, player, doorPos);
-            playPlaceSound(level, null, doorBlock, lowerState, doorPos, false);
+            playPlaceSound(level, player, item, doorBlock, lowerState, doorPos);
             return success(level);
         } catch (Throwable t) {
             debug("placement failed", t);
@@ -332,57 +332,54 @@ public final class StairDoorPlacement {
         } catch (Throwable ignored) {}
     }
 
-    private static void playPlaceSound(Object level, Object player, Object doorBlock, Object placedState, Object pos, boolean localOnly) {
+    private static void playPlaceSound(Object level, Object player, Object item, Object doorBlock, Object placedState, Object pos) {
         try {
             Object state = placedState != null ? placedState : call(doorBlock, "defaultBlockState");
-            Object soundType = findSoundType(doorBlock, state, level, pos);
-            Object sound = call(soundType, "getPlaceSound");
+            Object sounds = findPlacementSounds(doorBlock, state, level, pos);
+            Object sound;
+            try {
+                // 26.4: let BlockItem resolve the data-driven BlockSoundSet.
+                sound = call(item, "getPlaceSound", sounds);
+            } catch (NoSuchMethodException olderApi) {
+                // Earlier versions resolve the placement sound from the block state.
+                sound = call(item, "getPlaceSound", state);
+            }
+            // Vanilla deliberately plays nothing for a sound set without a place sound.
+            if (sound == null) return;
+
             Object source = enumConstant("net.minecraft.sounds.SoundSource", "BLOCKS");
-            float volume = (((Number) call(soundType, "getVolume")).floatValue() + 1.0F) / 2.0F;
-            float pitch = ((Number) call(soundType, "getPitch")).floatValue() * 0.8F;
+            float volume = (((Number) soundParameter(sounds, "volume", "getVolume")).floatValue() + 1.0F) / 2.0F;
+            float pitch = ((Number) soundParameter(sounds, "pitch", "getPitch")).floatValue() * 0.8F;
 
-            if (localOnly && tryPlayLocalSound(level, pos, sound, source, volume, pitch)) return;
-
-            // Passing null here intentionally includes the placing player in the sound broadcast.
+            // Match BlockItem: the client predicts the placing player's sound and
+            // the server excludes that player from its broadcast, avoiding duplicates.
             try {
                 call(level, "playSound", player, pos, sound, source, volume, pitch);
-                return;
-            } catch (Throwable ignored) {}
-
-            double x = ((Number) call(pos, "getX")).doubleValue() + 0.5D;
-            double y = ((Number) call(pos, "getY")).doubleValue() + 0.5D;
-            double z = ((Number) call(pos, "getZ")).doubleValue() + 0.5D;
-            call(level, "playSound", player, x, y, z, sound, source, volume, pitch);
+            } catch (NoSuchMethodException coordinateApi) {
+                double x = ((Number) call(pos, "getX")).doubleValue() + 0.5D;
+                double y = ((Number) call(pos, "getY")).doubleValue() + 0.5D;
+                double z = ((Number) call(pos, "getZ")).doubleValue() + 0.5D;
+                call(level, "playSound", player, x, y, z, sound, source, volume, pitch);
+            }
         } catch (Throwable t) {
             debug("sound failed", t);
         }
     }
 
-    private static Object findSoundType(Object doorBlock, Object state, Object level, Object pos) throws Exception {
-        try { return call(state, "getSoundType"); } catch (Throwable ignored) {}
-        try { return call(state, "getSoundType", level, pos, null); } catch (Throwable ignored) {}
-        try { return call(doorBlock, "getSoundType", state); } catch (Throwable ignored) {}
-        try { return call(doorBlock, "getSoundType", state, level, pos, null); } catch (Throwable ignored) {}
+    private static Object findPlacementSounds(Object doorBlock, Object state, Object level, Object pos) throws Exception {
+        try { return call(state, "getSounds", level); } catch (NoSuchMethodException olderApi) {}
+        try { return call(state, "getSoundType"); } catch (NoSuchMethodException olderApi) {}
+        try { return call(state, "getSoundType", level, pos, null); } catch (NoSuchMethodException olderApi) {}
+        try { return call(doorBlock, "getSoundType", state); } catch (NoSuchMethodException olderApi) {}
+        try { return call(doorBlock, "getSoundType", state, level, pos, null); } catch (NoSuchMethodException olderApi) {}
         return call(doorBlock, "getSoundType");
     }
 
-    private static boolean tryPlayLocalSound(Object level, Object pos, Object sound, Object source, float volume, float pitch) {
+    private static Object soundParameter(Object sounds, String currentName, String legacyName) throws Exception {
         try {
-            double x = ((Number) call(pos, "getX")).doubleValue() + 0.5D;
-            double y = ((Number) call(pos, "getY")).doubleValue() + 0.5D;
-            double z = ((Number) call(pos, "getZ")).doubleValue() + 0.5D;
-            try {
-                call(level, "playLocalSound", x, y, z, sound, source, volume, pitch, false);
-                return true;
-            } catch (Throwable ignored) {}
-            try {
-                call(level, "playLocalSound", pos, sound, source, volume, pitch, false);
-                return true;
-            } catch (Throwable ignored) {}
-            call(level, "playSound", null, pos, sound, source, volume, pitch);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
+            return call(sounds, currentName);
+        } catch (NoSuchMethodException olderApi) {
+            return call(sounds, legacyName);
         }
     }
 

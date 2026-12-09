@@ -76,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', type=Path)
     parser.add_argument('--log', type=Path)
-    parser.add_argument('--minimum', type=int, default=13)
+    parser.add_argument('--minimum', type=int, default=17)
     parser.add_argument('--matrix', action='store_true')
     args = parser.parse_args()
     inventory = validate_inputs()

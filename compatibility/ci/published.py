@@ -156,7 +156,7 @@ def main():
         args.lock.write_text(json.dumps(lock, indent=2) + '\n')
         print(json.dumps(lock, indent=2))
     elif args.command == 'matrix':
-        targets = ['26.2'] + release_targets_after(read_json(MANIFEST))
+        targets = ['26.1.2', '26.2'] + release_targets_after(read_json(MANIFEST))
         if not targets:
             raise ValueError('No release targets found')
         print(json.dumps({'minecraft': targets, 'side': ['server', 'client']}))

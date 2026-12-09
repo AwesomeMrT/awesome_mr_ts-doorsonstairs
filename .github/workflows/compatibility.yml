@@ -52,7 +52,7 @@ jobs:
       - name: Run dedicated GameTest server
         run: |
           mkdir -p build/reports/gametest
-          gradle --no-daemon --stacktrace -Ptarget=${{ matrix.minecraft }} runGameTest
+          gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=${{ matrix.minecraft }} runGameTest
       - name: Reject empty, incomplete, or failed test reports
         run: python3 ci/check.py --report build/reports/gametest/results.xml --log build/run/gameTest/logs/latest.log
       - name: Preserve diagnostics
@@ -85,8 +85,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.0'
-      - name: Stage published mod and exact Fabric API runtime JARs
-        run: gradle --no-daemon --stacktrace -Ptarget=${{ matrix.minecraft }} stageClient
+      - name: Build source candidate and stage exact Fabric API runtime JARs
+        run: gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=${{ matrix.minecraft }} stageClient
       - name: Install headless display
         run: |
           sudo apt-get update
