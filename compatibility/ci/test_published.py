@@ -4,12 +4,46 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
-from published import download_locked, latest_release, primary, prepare
+from published import download_locked, latest_release, primary, prepare, release_targets_after, replace_metadata
 
 
 class PublishedChecks(unittest.TestCase):
+    def test_only_released_versions_after_boundary_are_selected(self):
+        manifest = {'versions': [
+            {'id': '26.2', 'type': 'release'},
+            {'id': '26.2.1', 'type': 'release'},
+            {'id': '26.3', 'type': 'release'},
+            {'id': '26.4', 'type': 'release'},
+            {'id': '26.5-snapshot-1', 'type': 'snapshot'},
+            {'id': '1.21.11', 'type': 'release'}]}
+        self.assertEqual(release_targets_after(manifest), ['26.2.1', '26.3', '26.4'])
+
+    def test_metadata_candidate_preserves_every_other_jar_entry(self):
+        original = Path(__file__).resolve().parents[1] / 'fixtures/stairdoors-1.0.8.jar'
+        with zipfile.ZipFile(original) as source:
+            metadata = json.loads(source.read('fabric.mod.json'))
+            metadata['depends']['minecraft'] = ['26.1', '26.1.1', '26.1.2', '>=26.2']
+            with tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / 'candidate.jar'
+                replace_metadata(original, output, metadata)
+                with zipfile.ZipFile(output) as candidate:
+                    self.assertEqual(source.namelist(), candidate.namelist())
+                    self.assertEqual(json.loads(candidate.read('fabric.mod.json'))['depends']['minecraft'][-1], '>=26.2')
+                    for name in source.namelist():
+                        if name != 'fabric.mod.json':
+                            self.assertEqual(source.read(name), candidate.read(name))
+                metadata['depends']['java'] = '>=99'
+                with self.assertRaisesRegex(ValueError, 'only depends.minecraft'):
+                    replace_metadata(original, output, metadata)
+
+    def test_candidate_and_exploration_cannot_be_combined(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, 'without a dependency override'):
+                prepare({}, Path(directory), True, Path('metadata.json'))
+
     def test_exploration_preserves_jar_and_changes_only_game_requirement(self):
         fixture = Path(__file__).resolve().parents[1] / 'fixtures/stairdoors-1.0.8.jar'
         payload = fixture.read_bytes()

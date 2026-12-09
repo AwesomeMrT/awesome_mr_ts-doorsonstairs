@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -45,9 +46,17 @@ def file_lock(version):
             'sha512': primary(version)['hashes']['sha512']}
 
 
-def resolve():
+def release_targets_after(manifest, minimum='26.2'):
+    threshold = tuple(map(int, minimum.split('.')))
+    targets = [v['id'] for v in manifest['versions'] if v['type'] == 'release'
+               and re.fullmatch(r'\d+(?:\.\d+)*', v['id'])
+               and tuple(map(int, v['id'].split('.'))) > threshold]
+    return sorted(targets, key=lambda version: tuple(map(int, version.split('.'))))
+
+
+def resolve(game=None):
     manifest = read_json(MANIFEST)
-    game = manifest['latest']['release']
+    game = game or manifest['latest']['release']
     entry = next(v for v in manifest['versions'] if v['id'] == game)
     java = read_json(entry['url'])['javaVersion']['majorVersion']
     subject = latest_release(read_json(f'https://api.modrinth.com/v2/project/{MOD}/version'))
@@ -79,8 +88,24 @@ def download_locked(item, project, output):
     output.write_bytes(data)
 
 
-def prepare(lock, output, explore):
+def replace_metadata(original, candidate, metadata):
+    with zipfile.ZipFile(original) as source, zipfile.ZipFile(candidate, 'w') as destination:
+        published = json.loads(source.read('fabric.mod.json'))
+        before = json.loads(json.dumps(published))
+        after = json.loads(json.dumps(metadata))
+        before['depends'].pop('minecraft')
+        after['depends'].pop('minecraft')
+        if before != after:
+            raise ValueError('Metadata candidate must change only depends.minecraft')
+        for entry in source.infolist():
+            data = (json.dumps(metadata, indent=2) + '\n').encode() if entry.filename == 'fabric.mod.json' else source.read(entry)
+            destination.writestr(entry, data)
+
+
+def prepare(lock, output, explore, candidate_metadata=None):
     output.mkdir(parents=True, exist_ok=True)
+    if explore and candidate_metadata:
+        raise ValueError('A metadata candidate must be tested without a dependency override')
     if not explore:
         for run in (Path('build/run/gameTest'), Path('build/run/clientGameTest'), Path('run')):
             if (run / 'config/fabric_loader_dependencies.json').exists():
@@ -91,6 +116,10 @@ def prepare(lock, output, explore):
         metadata = json.loads(jar.read('fabric.mod.json'))
     if metadata['id'] != 'stairdoors':
         raise ValueError('Unexpected subject mod ID')
+    original_requirement = metadata['depends']['minecraft']
+    if candidate_metadata:
+        metadata = json.loads(candidate_metadata.read_text(encoding='utf-8'))
+        replace_metadata(output / 'stairdoors.jar', output / 'stairdoors-candidate.jar', metadata)
     target = {'minecraft': lock['minecraft'], 'java': lock['java'], 'loader': lock['loader'],
               'fabric_api': lock['fabric_api']['version']}
     (output / 'targets.json').write_text(json.dumps([target], indent=2) + '\n')
@@ -103,26 +132,36 @@ def prepare(lock, output, explore):
             config = run / 'config'
             config.mkdir(parents=True, exist_ok=True)
             (config / 'fabric_loader_dependencies.json').write_text(json.dumps(override, indent=2) + '\n')
-    status = {'mode': 'exploratory' if explore else 'published-as-is',
+    status = {'mode': 'candidate-metadata' if candidate_metadata else ('exploratory' if explore else 'published-as-is'),
               'jar_minecraft_requirement': metadata['depends']['minecraft'],
               'target': lock['minecraft'], 'runtime_result': 'not_run'}
+    if candidate_metadata:
+        status['original_minecraft_requirement'] = original_requirement
+        status['candidate_sha512'] = hashlib.sha512((output / 'stairdoors-candidate.jar').read_bytes()).hexdigest()
     (output / 'metadata.json').write_text(json.dumps(status, indent=2) + '\n')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['resolve', 'prepare'])
+    parser.add_argument('command', choices=['resolve', 'prepare', 'matrix'])
     parser.add_argument('--lock', type=Path, default=Path('build/published/lock.json'))
     parser.add_argument('--output', type=Path, default=Path('build/published'))
     parser.add_argument('--explore', action='store_true')
+    parser.add_argument('--minecraft')
+    parser.add_argument('--candidate-metadata', type=Path)
     args = parser.parse_args()
     if args.command == 'resolve':
-        lock = resolve()
+        lock = resolve(args.minecraft)
         args.lock.parent.mkdir(parents=True, exist_ok=True)
         args.lock.write_text(json.dumps(lock, indent=2) + '\n')
         print(json.dumps(lock, indent=2))
+    elif args.command == 'matrix':
+        targets = ['26.2'] + release_targets_after(read_json(MANIFEST))
+        if not targets:
+            raise ValueError('No release targets found')
+        print(json.dumps({'minecraft': targets, 'side': ['server', 'client']}))
     else:
-        prepare(json.loads(args.lock.read_text()), args.output, args.explore)
+        prepare(json.loads(args.lock.read_text()), args.output, args.explore, args.candidate_metadata)
 
 
 if __name__ == '__main__':

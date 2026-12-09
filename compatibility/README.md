@@ -1,13 +1,40 @@
 # Headless Fabric compatibility tests
 
-Run the commands below from the `compatibility/` directory. The repository's
-original production sources and stubs remain unchanged.
+Run the commands below from the `compatibility/` directory.
 
 This is a separate regression-test mod and GitHub Actions harness for `stairdoors`.
 Minecraft is downloaded and launched only on the CI runners. This workstation needs
 neither a Minecraft installation nor a Java installation to submit changes to CI.
 Original mod files are unchanged; `fixtures/` contains byte-for-byte copies under
 neutral filenames. Existing metadata inside those binaries is preserved.
+
+## Test the open-ended Minecraft declaration
+
+The repository metadata now retains the explicit 26.1/26.1.1/26.1.2 entries and uses
+`>=26.2` for 26.2 and all later Minecraft versions. The Modrinth export metadata
+lists the currently released 26.3 and 26.4 versions explicitly, because that format
+does not accept a Fabric version range. These file changes do not publish or edit
+the existing Modrinth release.
+
+`candidate-compatibility.yml` resolves all released stable versions after 26.2 from
+Mojang's manifest and also tests 26.2 as a control. Each target gets the latest stable
+matching Fabric API and Loader, locked once for both client and server checks.
+
+The workflow creates `stairdoors-candidate.jar` from the verified published binary,
+replacing only `fabric.mod.json` with the repository's updated metadata. It verifies
+that no field except `depends.minecraft` changes and preserves every other JAR
+entry. It tests that actual candidate without dependency overrides and uploads the
+candidate plus logs as Actions artifacts. This is a metadata-only candidate; it does
+not compile or test unrelated production Java source edits.
+
+The existing sound-error gate remains active. Allowing a version to load is separate
+from passing its compatibility tests. Manual dispatch is available once the workflow
+is merged into the default branch:
+
+```powershell
+gh workflow run candidate-compatibility.yml
+gh run watch --exit-status
+```
 
 ## Check the published Modrinth release against the latest stable game
 
