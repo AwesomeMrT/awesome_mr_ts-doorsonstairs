@@ -11,6 +11,6 @@ Requires Java 25, Fabric Loader 0.19.2 or newer, and a Fabric API release for th
 Install `stairdoors-1.0.9.jar` in the server's mods directory alongside Fabric API.
 Client installation is optional. The source archive and release bundle are not installable mods.
 
-Release CI tests one compiled JAR on all six versions with dedicated-server regressions
+Release CI tests one compiled JAR on 26.2, 26.3 and 26.4 with dedicated-server regressions
 and headless client world checks. Placement sound tests compare oak, iron, bamboo
 and copper against vanilla placement on solid blocks.

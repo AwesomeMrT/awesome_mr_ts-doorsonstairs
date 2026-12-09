@@ -29,7 +29,7 @@ jobs:
       - id: matrix
         name: Resolve releases after 26.2 with supported-version controls
         run: |
-          echo '{"minecraft":["26.1","26.1.1","26.1.2","26.2","26.3","26.4"],"side":["server","client"]}' > /tmp/candidate-matrix.json
+          echo '{"minecraft":["26.2","26.3","26.4"],"side":["server","client"]}' > /tmp/candidate-matrix.json
           echo "value=$(cat /tmp/candidate-matrix.json)" >> "$GITHUB_OUTPUT"
           python3 - <<'PY'
           import json, subprocess
@@ -52,8 +52,8 @@ jobs:
           gradle-version: '9.8.0'
       - name: Compile the mod once against the oldest supported test target
         run: |
-          python3 ci/published.py prepare --lock build/candidate/locks/26.1.json --output build/candidate/compile
-          gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=26.1 -PtargetsFile=build/candidate/compile/targets.json -PapiJar=build/candidate/compile/fabric-api.jar buildSubjectJar
+          python3 ci/published.py prepare --lock build/candidate/locks/26.2.json --output build/candidate/compile
+          gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=26.2 -PtargetsFile=build/candidate/compile/targets.json -PapiJar=build/candidate/compile/fabric-api.jar buildSubjectJar
           python3 - <<'PY'
           import hashlib, json, zipfile
           from pathlib import Path

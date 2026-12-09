@@ -7,7 +7,7 @@ Java are installed only on disposable CI runners, not on this workstation.
 
 Release 1.0.9 explicitly declares Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and
 26.4 in both Fabric and Modrinth metadata. The GitHub release workflow verifies the
-same compiled JAR on all six versions before publishing the release package.
+same compiled JAR on 26.2, 26.3 and 26.4 before publishing the release package.
 Modrinth upload metadata is included; publishing to Modrinth is a separate step.
 
 The placement sound follows vanilla `BlockItem`: it uses the item's placement-sound
