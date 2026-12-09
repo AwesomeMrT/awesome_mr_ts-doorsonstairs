@@ -5,10 +5,10 @@ Java are installed only on disposable CI runners, not on this workstation.
 
 ## Current mod changes
 
-The Minecraft declaration retains 26.1/26.1.1/26.1.2 support and permits `>=26.2`
-with no upper bound. Modrinth export metadata lists currently known releases
-explicitly; its format does not support a Fabric version range. Nothing here
-publishes a mod release or changes the live Modrinth compatibility list.
+Release 1.0.9 explicitly declares Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and
+26.4 in both Fabric and Modrinth metadata. The GitHub release workflow verifies the
+same compiled JAR on all six versions before publishing the release package.
+Modrinth upload metadata is included; publishing to Modrinth is a separate step.
 
 The placement sound follows vanilla `BlockItem`: it uses the item's placement-sound
 lookup, the placed door's sound settings, the blocks category, and vanilla volume
@@ -26,6 +26,7 @@ is unchanged.
 
 | Workflow | Purpose |
 | --- | --- |
+| `release.yml` | Build, test and publish version 1.0.9 from `release/1.0.9`; produces the JAR, sources, checksums and Modrinth upload metadata. |
 | `candidate-compatibility.yml` | Compile current production sources once against 26.1.2, then test that identical JAR on 26.1.2, 26.2 and every stable release after 26.2. |
 | `compatibility.yml` | Test current sources on pinned supported-version controls; includes MC-Runtime-Test production-client startup/world loading. |
 | `published-latest.yml` | Test the actual latest Modrinth release against the latest stable game, both as published and with a labeled test-only Minecraft dependency override. |
