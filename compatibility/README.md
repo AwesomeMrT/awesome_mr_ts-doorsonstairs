@@ -16,9 +16,11 @@ and pitch. Minecraft 26.4 resolves a data-driven `BlockSoundSet` through
 `BlockState.getSounds(level)`; older supported versions use `SoundType`. A missing
 placement sound remains intentionally silent, matching vanilla.
 
-Both sides use the same player-aware sound call as vanilla. The client predicts the
-placing player's sound; the server excludes that player from its broadcast. This
-avoids playing the placement sound twice. Door opening/closing logic is unchanged.
+The mod supports server-only installation. Its client callback does not predict
+audio; after successful placement the server broadcasts the vanilla placement sound
+once to everyone, including the placing player. This avoids both missing sound for
+vanilla clients and duplicate sound for modded clients. Door opening/closing logic
+is unchanged.
 
 ## Workflows
 
@@ -55,8 +57,9 @@ The dedicated server runs 17 named regressions:
   by vanilla on a solid block in the real game.
 
 Sound tests capture real engine emissions and compare the sound event, category,
-volume, pitch, location offset and excluded placing player. Each placement must
-emit exactly one sound. They do not compare against a copied implementation of
+volume, pitch and location offset. They also verify that the server-confirmed sound
+includes the placing player, since the mod does not predict client audio. Each
+placement must emit exactly one sound. They do not compare against a copied implementation of
 vanilla's sound calculation. Test-only observation mixins do not cancel or change
 the sound call.
 

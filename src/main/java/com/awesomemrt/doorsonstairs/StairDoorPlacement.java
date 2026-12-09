@@ -37,10 +37,9 @@ public final class StairDoorPlacement {
             Object upperPos = call(doorPos, "above");
             if (!canReplace(level, doorPos) || !canReplace(level, upperPos)) return result("PASS");
 
-            // On the client, claim the interaction and play the local placement sound.
-            // The server callback performs the actual block placement and broadcasts to other players.
+            // Clients may not have this server-side mod installed. Do not predict
+            // audio here: the server broadcasts one placement sound to everyone.
             if (isClientSide(level)) {
-                playPlaceSound(level, player, item, doorBlock, null, doorPos);
                 return success(level);
             }
 
@@ -67,7 +66,7 @@ public final class StairDoorPlacement {
 
             shrinkIfNotCreative(player, stack);
             fireGameEvent(level, player, doorPos);
-            playPlaceSound(level, player, item, doorBlock, lowerState, doorPos);
+            playPlaceSound(level, item, doorBlock, lowerState, doorPos);
             return success(level);
         } catch (Throwable t) {
             debug("placement failed", t);
@@ -332,7 +331,7 @@ public final class StairDoorPlacement {
         } catch (Throwable ignored) {}
     }
 
-    private static void playPlaceSound(Object level, Object player, Object item, Object doorBlock, Object placedState, Object pos) {
+    private static void playPlaceSound(Object level, Object item, Object doorBlock, Object placedState, Object pos) {
         try {
             Object state = placedState != null ? placedState : call(doorBlock, "defaultBlockState");
             Object sounds = findPlacementSounds(doorBlock, state, level, pos);
@@ -351,15 +350,15 @@ public final class StairDoorPlacement {
             float volume = (((Number) soundParameter(sounds, "volume", "getVolume")).floatValue() + 1.0F) / 2.0F;
             float pitch = ((Number) soundParameter(sounds, "pitch", "getPitch")).floatValue() * 0.8F;
 
-            // Match BlockItem: the client predicts the placing player's sound and
-            // the server excludes that player from its broadcast, avoiding duplicates.
+            // The callback does not predict client audio. Include the placing player
+            // so both vanilla clients and modded clients receive exactly one sound.
             try {
-                call(level, "playSound", player, pos, sound, source, volume, pitch);
+                call(level, "playSound", null, pos, sound, source, volume, pitch);
             } catch (NoSuchMethodException coordinateApi) {
                 double x = ((Number) call(pos, "getX")).doubleValue() + 0.5D;
                 double y = ((Number) call(pos, "getY")).doubleValue() + 0.5D;
                 double z = ((Number) call(pos, "getZ")).doubleValue() + 0.5D;
-                call(level, "playSound", player, x, y, z, sound, source, volume, pitch);
+                call(level, "playSound", null, x, y, z, sound, source, volume, pitch);
             }
         } catch (Throwable t) {
             debug("sound failed", t);

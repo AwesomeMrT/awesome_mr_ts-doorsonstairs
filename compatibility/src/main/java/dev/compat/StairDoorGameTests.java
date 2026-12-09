@@ -191,8 +191,9 @@ public final class StairDoorGameTests {
         require(actual.category() == expected.category(), "Sound category differs from vanilla");
         require(Float.compare(actual.volume(), expected.volume()) == 0, "Sound volume differs from vanilla");
         require(Float.compare(actual.pitch(), expected.pitch()) == 0, "Sound pitch differs from vanilla");
-        require(expected.except() == player && actual.except() == player,
-                "Server must exclude the placing player, matching vanilla client prediction");
+        require(expected.except() == player, "Vanilla control should use client-predicted audio");
+        require(actual.except() == null,
+                "Server-confirmed sound must include the placing player, including vanilla clients");
         BlockPos vanillaDoor = test.absolutePos(solid.above());
         BlockPos stairDoor = test.absolutePos(STAIR.above());
         require(Math.abs((actual.x() - stairDoor.getX()) - (expected.x() - vanillaDoor.getX())) < 0.00001,
