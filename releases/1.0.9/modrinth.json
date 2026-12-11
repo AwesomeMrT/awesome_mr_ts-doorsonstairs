@@ -1,0 +1,29 @@
+{
+  "project_id": "L0jpE4pp",
+  "name": "Doors on Stairs 1.0.9",
+  "version_number": "1.0.9",
+  "changelog": "# Doors on Stairs 1.0.9\n\n- Restore vanilla door placement sounds, including Minecraft 26.4's block sound sets.\n- Match the placed door's sound event, volume and pitch.\n- Broadcast the placement sound once, including to the placing player, with optional client installation.\n- Preserve door placement, double-door hinges, redstone and opening/closing behavior.\n\nSupported Minecraft versions: 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4.\nRequires Java 25, Fabric Loader 0.19.2 or newer, and a Fabric API release for the selected Minecraft version.\n\nInstall `stairdoors-1.0.9.jar` in the server's mods directory alongside Fabric API.\nClient installation is optional. The source archive and release bundle are not installable mods.\n\nRelease CI tests one compiled JAR on 26.2, 26.3 and 26.4 with dedicated-server regressions\nand headless client world checks. Placement sound tests compare oak, iron, bamboo\nand copper against vanilla placement on solid blocks.\n",
+  "dependencies": [
+    {
+      "project_id": "P7dR8mSH",
+      "dependency_type": "required"
+    }
+  ],
+  "game_versions": [
+    "26.1",
+    "26.1.1",
+    "26.1.2",
+    "26.2",
+    "26.3",
+    "26.4"
+  ],
+  "version_type": "release",
+  "loaders": [
+    "fabric"
+  ],
+  "featured": false,
+  "file_parts": [
+    "mod"
+  ],
+  "primary_file": "mod"
+}

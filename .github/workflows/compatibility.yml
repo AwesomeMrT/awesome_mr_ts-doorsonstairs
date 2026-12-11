@@ -1,0 +1,127 @@
+name: Headless compatibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: compatibility
+
+jobs:
+  inputs:
+    if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate fixtures and harness checks
+        run: |
+          python3 ci/check.py
+          python3 -m unittest discover -s ci -p 'test_*.py' -v
+      - name: Validate shell syntax
+        run: bash -n ci/run-client.sh
+      - id: matrix
+        run: echo "value=$(python3 ci/check.py --matrix)" >> "$GITHUB_OUTPUT"
+
+  server:
+    name: Server GameTests ${{ matrix.minecraft }}
+    needs: inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.inputs.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Run dedicated GameTest server
+        run: |
+          mkdir -p build/reports/gametest
+          gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=${{ matrix.minecraft }} runGameTest
+      - name: Reject empty, incomplete, or failed test reports
+        run: python3 ci/check.py --report build/reports/gametest/results.xml --log build/run/gameTest/logs/latest.log
+      - name: Preserve diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.minecraft }}
+          path: |
+            compatibility/build/reports/
+            compatibility/build/run/gameTest/logs/
+            compatibility/build/run/gameTest/crash-reports/
+          if-no-files-found: warn
+
+  client:
+    name: Production client smoke ${{ matrix.minecraft }}
+    needs: inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.inputs.outputs.matrix) }}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Build source candidate and stage exact Fabric API runtime JARs
+        run: gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=${{ matrix.minecraft }} stageClient
+      - name: Install headless display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri mesa-vulkan-drivers
+      - name: Download pinned HeadlessMC launcher
+        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f
+        with:
+          repository: headlesshq/headlessmc
+          tag: ${{ matrix.headlessmc }}
+          out-file-path: compatibility
+          fileName: headlessmc.jar
+      - name: Download pinned MC-Runtime-Test mod
+        uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f
+        with:
+          repository: headlesshq/mc-runtime-test-mod
+          tag: ${{ matrix.minecraft }}-${{ matrix.runtime_test }}
+          fileName: mc-runtime-test-${{ matrix.minecraft }}-fabric-*.jar
+          out-file-path: compatibility/run/mods
+      - name: Run production client with exact Fabric Loader
+        env:
+          MC_VERSION: ${{ matrix.minecraft }}
+          LOADER_VERSION: ${{ matrix.loader }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash ci/run-client.sh
+      - name: Reject silent runtime failures
+        run: python3 ci/check.py --log run/logs/latest.log
+      - name: Preserve client diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.minecraft }}
+          path: |
+            compatibility/run/logs/
+            compatibility/run/crash-reports/
+            compatibility/run/screenshots/
+            compatibility/HeadlessMC/logs/
+          if-no-files-found: warn

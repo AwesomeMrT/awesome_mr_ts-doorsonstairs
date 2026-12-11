@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "stairdoors-regression",
+  "version": "1.0.0",
+  "name": "Stair Door Regression Tests",
+  "environment": "*",
+  "mixins": ["stairdoors-regression.mixins.json"],
+  "entrypoints": {
+    "fabric-gametest": ["dev.compat.StairDoorGameTests"],
+    "fabric-client-gametest": ["dev.compat.ClientWorldSmokeTest"]
+  },
+  "depends": {
+    "stairdoors": "*",
+    "fabricloader": ">=0.19.2",
+    "fabric-api": "*",
+    "minecraft": "${minecraft}",
+    "java": ">=25"
+  }
+}

@@ -1,0 +1,145 @@
+name: Candidate Minecraft compatibility
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/main/**'
+      - 'compatibility/**'
+      - '.github/workflows/candidate-compatibility.yml'
+
+concurrency:
+  group: candidate-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: compatibility
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate harness
+        run: python3 -m unittest discover -s ci -p 'test_*.py' -v
+      - id: matrix
+        name: Resolve releases after 26.2 with supported-version controls
+        run: |
+          python3 ci/published.py matrix > /tmp/candidate-matrix.json
+          echo "value=$(cat /tmp/candidate-matrix.json)" >> "$GITHUB_OUTPUT"
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          matrix = json.loads(Path('/tmp/candidate-matrix.json').read_text())
+          for game in matrix['minecraft']:
+              subprocess.run(['python3', 'ci/published.py', 'resolve', '--minecraft', game,
+                              '--lock', f'build/candidate/locks/{game}.json'], check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-release-locks
+          path: compatibility/build/candidate/locks/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Compile the mod once against the oldest supported test target
+        run: |
+          python3 ci/published.py prepare --lock build/candidate/locks/26.1.2.json --output build/candidate/compile
+          gradle --no-daemon --stacktrace -PbuildSubject=true -Ptarget=26.1.2 -PtargetsFile=build/candidate/compile/targets.json -PapiJar=build/candidate/compile/fabric-api.jar buildSubjectJar
+          python3 - <<'PY'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          jar = Path('build/subject/stairdoors-candidate.jar')
+          with zipfile.ZipFile(jar) as archive:
+              assert json.loads(archive.read('fabric.mod.json'))['id'] == 'stairdoors'
+              assert not any(name.startswith(('net/minecraft/', 'net/fabricmc/', 'dev/compat/')) or name.endswith('.bin') for name in archive.namelist()), 'Candidate contains stubs, test classes, or compiler data'
+          Path('build/subject/candidate.sha256').write_text(hashlib.sha256(jar.read_bytes()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-candidate
+          path: |
+            compatibility/build/subject/stairdoors-candidate.jar
+            compatibility/build/subject/candidate.sha256
+
+  test:
+    name: Candidate ${{ matrix.minecraft }} ${{ matrix.side }}
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: 'true'
+      TARGET: ${{ matrix.minecraft }}
+      SIDE: ${{ matrix.side }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-release-locks
+          path: compatibility/build/candidate/locks
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-candidate
+          path: compatibility/build/candidate/source
+      - id: prepare
+        name: Prepare dependencies and verify the compiled candidate
+        run: |
+          python3 ci/published.py prepare --lock "build/candidate/locks/$TARGET.json" --output build/candidate/prepared
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import hashlib, json, os
+          from pathlib import Path
+          lock = json.loads(Path('build/candidate/locks/' + os.environ['TARGET'] + '.json').read_text())
+          print('java=' + lock['java'])
+          jar = Path('build/candidate/source/stairdoors-candidate.jar')
+          assert hashlib.sha256(jar.read_bytes()).hexdigest() == Path('build/candidate/source/candidate.sha256').read_text()
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ steps.prepare.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+      - name: Install virtual display
+        if: matrix.side == 'client'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-xserver-utils libgl1-mesa-dri mesa-vulkan-drivers
+      - name: Run candidate without dependency overrides
+        run: |
+          args=(--no-daemon --stacktrace "-Ptarget=$TARGET" -PtargetsFile=build/candidate/prepared/targets.json -PsubjectJar=build/candidate/source/stairdoors-candidate.jar -PapiJar=build/candidate/prepared/fabric-api.jar)
+          if [ "$SIDE" = server ]; then
+            mkdir -p build/reports/gametest
+            gradle "${args[@]}" runGameTest
+            python3 ci/check.py --report build/reports/gametest/results.xml --log build/run/gameTest/logs/latest.log
+          else
+            xvfb-run -a gradle "${args[@]}" runClientGameTest
+            python3 ci/check.py --log build/run/clientGameTest/logs/latest.log
+          fi
+      - name: Preserve candidate and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ matrix.minecraft }}-${{ matrix.side }}
+          path: |
+            compatibility/build/candidate/
+            compatibility/build/reports/
+            compatibility/build/run/gameTest/logs/
+            compatibility/build/run/gameTest/crash-reports/
+            compatibility/build/run/clientGameTest/logs/
+            compatibility/build/run/clientGameTest/crash-reports/
+            compatibility/build/run/clientGameTest/screenshots/

@@ -3,7 +3,9 @@
     "26.1",
     "26.1.1",
     "26.1.2",
-    "26.2"
+    "26.2",
+    "26.3",
+    "26.4"
   ],
   "loaders": [
     "fabric"
@@ -16,5 +18,8 @@
   ],
   "project_url": "https://modrinth.com/mod/awesome_mr_ts-doorsonstairs",
   "client_side": "optional",
-  "server_side": "required"
+  "server_side": "required",
+  "version_number": "1.0.9",
+  "name": "Doors on Stairs 1.0.9",
+  "version_type": "release"
 }

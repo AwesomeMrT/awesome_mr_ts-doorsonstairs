@@ -1,0 +1,102 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+
+// Keep Loom's Central repositories on the same mirror as plugin resolution.
+repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repository ->
+    if (repository.url.host == 'repo.maven.apache.org' || repository.url.host == 'repo1.maven.org') {
+        repository.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+    }
+}
+
+def targets = new JsonSlurper().parse(file(providers.gradleProperty('targetsFile').getOrElse('ci/targets.json')))
+def targetName = providers.gradleProperty('target').getOrElse('26.2')
+def target = targets.find { it.minecraft == targetName }
+if (target == null) throw new GradleException("Unknown target: ${targetName}; add it to ci/targets.json")
+def fixtureVersion = providers.gradleProperty('fixture').getOrElse('1.0.8')
+def buildSubject = providers.gradleProperty('buildSubject').getOrElse('false').toBoolean()
+def fixture = buildSubject ? layout.buildDirectory.file('subject/stairdoors-candidate.jar').get().asFile :
+        file(providers.gradleProperty('subjectJar').getOrElse("fixtures/stairdoors-${fixtureVersion}.jar"))
+if (!buildSubject && !fixture.isFile()) throw new GradleException("Missing fixture: ${fixture.name}")
+
+version = '1.0.0'
+group = 'dev.compat'
+base { archivesName = 'stairdoors-regression' }
+configurations { stagedApi { transitive = false } }
+
+dependencies {
+    minecraft "com.mojang:minecraft:${target.minecraft}"
+    implementation "net.fabricmc:fabric-loader:${target.loader}"
+    if (providers.gradleProperty('apiJar').isPresent()) {
+        compileOnly "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
+        runtimeOnly files(file(providers.gradleProperty('apiJar').get()))
+    } else {
+        implementation "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
+    }
+    runtimeOnly(buildSubject ? files(fixture).builtBy('buildSubjectJar') : files(fixture))
+    // Test APIs are separate modules and are not nested in the published API JAR.
+    implementation fabricApi.module('fabric-gametest-api-v1', target.fabric_api)
+    implementation fabricApi.module('fabric-client-gametest-api-v1', target.fabric_api)
+    stagedApi "net.fabricmc.fabric-api:fabric-api:${target.fabric_api}"
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+tasks.withType(JavaCompile).configureEach { options.release = 25 }
+
+// Build only the real production sources, never the archive's compile-time stubs.
+tasks.register('compileSubject', JavaCompile) {
+    source fileTree('../src/main/java') { include '**/*.java' }
+    classpath = sourceSets.main.compileClasspath
+    destinationDirectory = layout.buildDirectory.dir('subject/classes')
+    javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('buildSubjectJar', Jar) {
+    archiveFileName = 'stairdoors-candidate.jar'
+    destinationDirectory = layout.buildDirectory.dir('subject')
+    dependsOn tasks.named('compileSubject')
+    from tasks.named('compileSubject', JavaCompile).flatMap { it.destinationDirectory }
+    from file('../src/main/resources')
+}
+
+// This entire project is a test mod. It never changes or repackages the fixture.
+fabricApi {
+    configureTests {
+        createSourceSet = false
+        enableGameTests = true
+        enableClientGameTests = true
+        clearRunDirectory = false
+        eula = true
+    }
+}
+
+loom {
+    runs {
+        gameTest {
+            systemProperties.put('fabric-api.gametest.report-file', layout.buildDirectory.file('reports/gametest/results.xml').get().asFile.toString())
+            systemProperties.put('stairdoors.debug', 'true')
+        }
+        clientGameTest {
+            systemProperties.put('stairdoors.debug', 'true')
+        }
+    }
+}
+
+tasks.named('processResources') {
+    inputs.property('minecraft', target.minecraft)
+    filesMatching('fabric.mod.json') { expand(minecraft: target.minecraft) }
+}
+
+tasks.register('stageClient', Copy) {
+    if (buildSubject) dependsOn tasks.named('buildSubjectJar')
+    into layout.projectDirectory.dir('run/mods')
+    from fixture
+    if (providers.gradleProperty('apiJar').isPresent()) {
+        from file(providers.gradleProperty('apiJar').get())
+    } else {
+        from configurations.stagedApi
+    }
+}

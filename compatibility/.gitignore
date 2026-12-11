@@ -1,0 +1,7 @@
+.gradle/
+build/
+run/
+HeadlessMC/
+headlessmc.jar
+__pycache__/
+*.pyc
